@@ -89,3 +89,9 @@ C:\Users\Administrator\WorkBuddy\2026-11-27-10-48-45\.dotnet\dotnet.exe build -c
 本项目采用 [MIT License](LICENSE)。你可以自由使用、修改、分发本软件（包括用于商业用途），只需在副本或重要部分保留版权声明和许可声明。软件按「原样」提供，不附带任何担保。
 
 版权所有 © 2026 ChuanChao Shen。
+
+## 支持项目
+
+如果 Veil Window 对你有帮助，欢迎通过微信赞赏支持开发。赞赏完全自愿，不影响软件的任何功能。
+
+<img src="docs/wechat-donate.png" alt="微信赞赏码" width="240" />
