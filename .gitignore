@@ -1,0 +1,26 @@
+# Build outputs
+bin/
+obj/
+*.user
+*.suo
+*.cache
+
+# AI-generated logo candidates (watermarked) and intermediate previews
+Design/Logos/v1/
+Design/Logos/v2/
+Design/Logos/v3/
+Design/Logos/v4/
+Design/Logos/v5/
+Design/Logos/v6/
+Design/Logos/veil-eye-preview.png
+icon-preview.png
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.sln.docstates
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
