@@ -124,6 +124,37 @@ internal static class Diagnostics
         Write("--- diagnostic finished ---");
     }
 
+    /// <summary>
+    /// Headless diagnostic mode (VeilWindow.exe --diag-tray). Dumps every
+    /// notification-area toolbar button with the process that registered it.
+    /// </summary>
+    public static void RunTrayDiag()
+    {
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VeilWindow");
+        Directory.CreateDirectory(dir);
+        var log = Path.Combine(dir, "tray-diag.log");
+
+        void Write(string s)
+        {
+            try { File.AppendAllText(log, s + Environment.NewLine); }
+            catch { /* ignore */ }
+        }
+
+        File.WriteAllText(log, "=== VeilWindow tray diagnostic ===\n");
+        var config = new ConfigService().Load();
+        var targets = config.HideTargets
+            .Concat(config.ProcessHotkeys.Select(b => b.ProcessName))
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        foreach (var target in targets)
+        {
+            Write($"--- target: {target} ---");
+            foreach (var line in new TrayIconService().Diagnose(target)) Write(line);
+        }
+        Write("--- diagnostic finished ---");
+    }
+
     private sealed class DiagContext : ApplicationContext
     {
         private readonly System.Windows.Forms.Timer _timer;

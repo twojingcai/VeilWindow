@@ -15,6 +15,25 @@ namespace VeilWindow.Services;
 internal static class ProcessNameMatcher
 {
     public static bool IsMatch(string configured, string actual)
+        => NameMatches(configured, actual);
+
+    /// <summary>
+    /// Some apps register their tray icon from a temporary launcher in the same
+    /// install folder (Battle.net uses temp_*.exe there). In that case the
+    /// executable name is unrelated to the configured app, but its parent
+    /// folder still carries the app name. Accept that as a match too.
+    /// </summary>
+    public static bool IsMatch(string configured, string actual, string? actualPath)
+    {
+        if (NameMatches(configured, actual)) return true;
+        if (string.IsNullOrWhiteSpace(actualPath)) return false;
+
+        var dir = Path.GetDirectoryName(actualPath);
+        if (string.IsNullOrWhiteSpace(dir)) return false;
+        return NameMatches(configured, Path.GetFileName(dir));
+    }
+
+    private static bool NameMatches(string configured, string actual)
     {
         if (string.IsNullOrWhiteSpace(configured) || string.IsNullOrWhiteSpace(actual))
             return false;

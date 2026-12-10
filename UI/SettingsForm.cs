@@ -537,7 +537,7 @@ public sealed class SettingsForm : Form
             Font = UiFont, ForeColor = Color.FromArgb(191, 207, 230)
         });
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        var versionText = version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+        var versionText = version is null ? "1.0.1" : $"{version.Major}.{version.Minor}.{version.Build}";
         banner.Controls.Add(new Label
         {
             Text = $"{L.T("aboutVersion")} {versionText}", Left = 114, Top = 100, AutoSize = true,

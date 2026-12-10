@@ -18,6 +18,12 @@ internal static class Program
             return;
         }
 
+        if (args.Length > 0 && args[0] == "--diag-tray")
+        {
+            Diagnostics.RunTrayDiag();
+            return;
+        }
+
         if (args.Length > 0 && args[0] == "--trace")
         {
             TraceLog.Enabled = true;

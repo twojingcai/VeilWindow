@@ -41,6 +41,65 @@ internal sealed class TrayIconService
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Diagnostic helper: describe every notification-area toolbar button and
+    /// the process that registered it. Used by --diag-tray; no state is changed.
+    /// </summary>
+    public IEnumerable<string> Diagnose(string? target = null)
+    {
+        foreach (var toolbar in FindToolbars())
+        {
+            GetWindowThreadProcessId(toolbar, out var shellPid);
+            yield return $"Toolbar hwnd=0x{toolbar.ToInt64():X} shellPid={shellPid} shell={Win32.ProcessNameOf(shellPid)}";
+
+            var hProcess = Win32.OpenProcess(PROCESS_ACCESS, false, shellPid);
+            if (hProcess == IntPtr.Zero)
+            {
+                yield return "  OpenProcess failed";
+                continue;
+            }
+
+            var pButton = Win32.VirtualAllocEx(hProcess, IntPtr.Zero, (uint)ButtonSize,
+                Win32.MEM_COMMIT | Win32.MEM_RESERVE, Win32.PAGE_READWRITE);
+            if (pButton == IntPtr.Zero)
+            {
+                Win32.CloseHandle(hProcess);
+                yield return "  VirtualAllocEx failed";
+                continue;
+            }
+
+            try
+            {
+                var count = Win32.SendMessage(toolbar, TB_GETBUTTONCOUNT, IntPtr.Zero, IntPtr.Zero).ToInt32();
+                yield return $"  buttonCount={count}";
+                for (var i = 0; i < count; i++)
+                {
+                    if (!TryReadButton(toolbar, hProcess, pButton, i,
+                            out var cmd, out var ownerPid, out var ownerWnd))
+                    {
+                        yield return $"  [{i}] unreadable";
+                        continue;
+                    }
+
+                    var cls = ownerWnd == IntPtr.Zero ? string.Empty : Win32.GetClassNameOf(ownerWnd);
+                    var title = ownerWnd == IntPtr.Zero ? string.Empty : Win32.GetWindowTextOf(ownerWnd);
+                    var dotnetName = string.Empty;
+                    try { dotnetName = System.Diagnostics.Process.GetProcessById((int)ownerPid).ProcessName; }
+                    catch { /* ignore */ }
+                    var path = Win32.ProcessPathOf(ownerPid);
+                    var name = Path.GetFileNameWithoutExtension(path);
+                    var match = target is null ? string.Empty : $" match={ProcessNameMatcher.IsMatch(target, name, path)}";
+                    yield return $"  [{i}] cmd={cmd} hwnd=0x{ownerWnd.ToInt64():X} pid={ownerPid} proc={name} dotnet={dotnetName} path={path}{match} class={cls} title={title}";
+                }
+            }
+            finally
+            {
+                Win32.VirtualFreeEx(hProcess, pButton, 0, Win32.MEM_RELEASE);
+                Win32.CloseHandle(hProcess);
+            }
+        }
+    }
+
+    /// <summary>
     /// Hide every tray icon owned by <paramref name="processName"/>. Returns the
     /// number of icons hidden. Idempotent: already-hidden icons are not counted.
     /// </summary>
@@ -197,7 +256,25 @@ internal sealed class TrayIconService
     private static bool TryGetCommandIdOf(IntPtr toolbar, IntPtr hProcess, IntPtr pButton,
         int index, string processName, out int commandId)
     {
+        if (!TryReadButton(toolbar, hProcess, pButton, index,
+                out commandId, out var ownerPid, out _))
+            return false;
+
+        // The tray icon may be registered by a sibling executable with a related
+        // name (e.g. configured "wps" but hosted by "wpscloudsvr", configured
+        // "BaiduNetdisk" but hosted by "BaiduNetdiskUnite"), or by a temporary
+        // launcher inside the app's own folder (Battle.net temp_*.exe).
+        var path = Win32.ProcessPathOf(ownerPid);
+        return ProcessNameMatcher.IsMatch(processName, Path.GetFileNameWithoutExtension(path), path);
+    }
+
+    private static bool TryReadButton(IntPtr toolbar, IntPtr hProcess, IntPtr pButton,
+        int index, out int commandId, out uint ownerPid, out IntPtr iconWnd)
+    {
         commandId = 0;
+        ownerPid = 0;
+        iconWnd = IntPtr.Zero;
+
         var buf = new byte[ButtonSize];
         var iconBuf = new byte[512];
         Win32.SendMessage(toolbar, TB_GETBUTTON, (IntPtr)index, pButton);
@@ -221,11 +298,9 @@ internal sealed class TrayIconService
             : BitConverter.ToInt32(iconBuf, 0);
         if (hWndValue == 0) return false;
 
-        GetWindowThreadProcessId(new IntPtr(hWndValue), out var pid);
-        // The tray icon may be registered by a sibling executable with a related
-        // name (e.g. configured "wps" but hosted by "wpscloudsvr", or configured
-        // "BaiduNetdisk" but hosted by "BaiduNetdiskUnite").
-        return ProcessNameMatcher.IsMatch(processName, Win32.ProcessNameOf(pid));
+        iconWnd = new IntPtr(hWndValue);
+        GetWindowThreadProcessId(iconWnd, out ownerPid);
+        return true;
     }
 
     [DllImport("user32.dll")]

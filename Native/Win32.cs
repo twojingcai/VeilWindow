@@ -186,7 +186,7 @@ internal static class Win32
         return pid;
     }
 
-    public static string ProcessNameOf(uint pid)
+    public static string ProcessPathOf(uint pid)
     {
         if (pid == 0) return string.Empty;
         var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, false, pid);
@@ -195,14 +195,16 @@ internal static class Win32
         {
             var sb = new StringBuilder(1024);
             uint size = (uint)sb.Capacity;
-            if (!QueryFullProcessImageName(handle, 0, sb, ref size)) return string.Empty;
-            return Path.GetFileNameWithoutExtension(sb.ToString());
+            return QueryFullProcessImageName(handle, 0, sb, ref size) ? sb.ToString() : string.Empty;
         }
         finally
         {
             CloseHandle(handle);
         }
     }
+
+    public static string ProcessNameOf(uint pid)
+        => Path.GetFileNameWithoutExtension(ProcessPathOf(pid));
 
     public static bool IsChildWindow(IntPtr hWnd)
     {
