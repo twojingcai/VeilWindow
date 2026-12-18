@@ -9,12 +9,14 @@
     <RootNamespace>VeilWindow</RootNamespace>
     <Product>Veil Window</Product>
     <Company>Veil</Company>
-    <Version>1.0.2</Version>
+    <!-- Single source of truth: version.txt. Do not hard-code a version here. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/version.txt').Trim())</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Description>A small Windows privacy utility that hides and restores filtered windows.</Description>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="app.ico" />
+    <EmbeddedResource Include="version.txt" />
   </ItemGroup>
 </Project>

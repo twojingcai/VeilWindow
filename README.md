@@ -15,13 +15,15 @@ C:\Users\Administrator\WorkBuddy\2026-11-27-10-48-45\.dotnet\dotnet.exe build -c
 
 产物位于 `bin\Release\net8.0-windows\`，这是**框架依赖版**：体积很小，但目标电脑必须安装 **.NET 8 Desktop Runtime**（`Microsoft.NETCore.App 8.0` + `Microsoft.WindowsDesktop.App 8.0`）。只装 .NET Framework 4.x 无法运行。
 
-发布为**自包含版**（目标机无需安装任何 .NET 运行时）：
+**版本号只在一个地方配置**：项目根目录的 `version.txt`（一行 `x.y.z`）。csproj 在编译期读取它生成程序集/exe 版本，应用「关于」页读取同一个文件的内容显示版本，发布脚本也用它决定输出目录、压缩包名和 Git 标签。升级版本时**只改 `version.txt` 一处**，其余全部自动同步。
+
+发布为**自包含版**（目标机无需安装任何 .NET 运行时），执行统一发布脚本：
 
 ```powershell
-& '...\.dotnet\dotnet.exe' publish -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None `
-  -o bin\Publish\win-x64
+.\publish.ps1
 ```
+
+脚本会读取 `version.txt`，把产物放到 `bin\Publish\<版本号>\`，生成 `VeilWindow-v<版本号>-win-x64.zip`，并打印 SHA256 和供 Release 说明使用的 `release-notes.txt`。加 `-WithRelease` 可在已登录 `gh` 的情况下顺带创建 Release。
 
 默认 `PublishSingleFile=true` 只把托管 DLL 打进 exe，WinForms/WPF 的 5 个原生 DLL 仍会放在 exe 旁边；加 `IncludeNativeLibrariesForSelfExtract=true` 才会把它们也打进 exe，得到真正的单文件。自包含版约 150 MB，目标机要求 Windows 10 1607 / Server 2016 或更高版本。程序清单要求管理员权限，启动时会弹 UAC，这是隐藏 DiskGenius 等提权程序所必需的。
 

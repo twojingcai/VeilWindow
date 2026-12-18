@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Windows.Forms;
 using VeilWindow.Models;
 using VeilWindow.Native;
@@ -536,8 +535,7 @@ public sealed class SettingsForm : Form
             Text = L.T("aboutSlogan"), Left = 114, Top = 70, AutoSize = true,
             Font = UiFont, ForeColor = Color.FromArgb(191, 207, 230)
         });
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
-        var versionText = version is null ? "1.0.2" : $"{version.Major}.{version.Minor}.{version.Build}";
+        var versionText = VersionInfo.Display;
         banner.Controls.Add(new Label
         {
             Text = $"{L.T("aboutVersion")} {versionText}", Left = 114, Top = 100, AutoSize = true,
