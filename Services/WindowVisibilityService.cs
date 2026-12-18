@@ -165,10 +165,10 @@ public sealed class WindowVisibilityService
     }
 
     /// <summary>
-    /// Re-hide anything that reappeared and catch windows created after Hide.
-    /// Called by the watchdog while hidden state is active.
+    /// Cheap watchdog pass: only re-hide handles we already know about.
+    /// Avoids process enumeration and opening every window owner.
     /// </summary>
-    public int Reapply()
+    public int ReapplyExisting()
     {
         var count = 0;
         foreach (var entry in _hidden.Values.ToArray())
@@ -184,14 +184,25 @@ public sealed class WindowVisibilityService
                 count++;
             }
         }
+        return count;
+    }
 
-        // New windows from the same targets. Hide() skips handles already tracked.
+    /// <summary>
+    /// Expensive watchdog pass: look for windows created after Hide.
+    /// Enumerates processes and every top-level window, so call it sparingly.
+    /// </summary>
+    public int ReapplyNewWindows()
+    {
+        var count = 0;
+        // Hide() skips handles already tracked, so this only picks up new ones.
         foreach (var scope in _hidden.Values.Select(h => h.Scope)
                      .Distinct(StringComparer.OrdinalIgnoreCase).ToArray())
             count += Hide(string.Equals(scope, GlobalScope, StringComparison.OrdinalIgnoreCase) ? null : scope);
-
         return count;
     }
+
+    /// <summary>Full pass: re-hide known handles and discover new windows.</summary>
+    public int Reapply() => ReapplyExisting() + ReapplyNewWindows();
 
     /// <summary>Show per-process windows whose hotkey binding was removed.</summary>
     public void RestoreUnknown(IEnumerable<string> stillBound)

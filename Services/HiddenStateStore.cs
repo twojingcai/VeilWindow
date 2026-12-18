@@ -14,13 +14,19 @@ public static class HiddenStateStore
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "VeilWindow", "hidden-windows.json");
 
+    private static long[]? _lastSaved;
+
     public static void Save(IEnumerable<IntPtr> handles)
     {
         var values = handles.Where(h => h != IntPtr.Zero).Select(h => h.ToInt64()).Distinct().ToArray();
+        // The watchdog calls this often. Writing the same file every tick is
+        // pure overhead (and disk churn), so only write when the set changed.
+        if (_lastSaved is not null && _lastSaved.SequenceEqual(values)) return;
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             File.WriteAllText(Path, JsonSerializer.Serialize(values));
+            _lastSaved = values;
         }
         catch
         {

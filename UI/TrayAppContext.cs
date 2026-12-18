@@ -35,6 +35,14 @@ public sealed class TrayAppContext : ApplicationContext
 
     private const string ProcPrefix = "proc:";
 
+    // Periodic checks are kept but made deliberately cheap. The old 700ms
+    // watchdog enumerated every process/top-level window and rewrote the state
+    // file on every tick, which showed up as a constant 2-4% CPU load.
+    private const int WatchdogIntervalMs = 2000;
+    private const int TrayReapplyEveryTicks = 2;     // ~4s
+    private const int NewWindowScanEveryTicks = 3;   // ~6s
+    private int _watchdogTicks;
+
     public TrayAppContext(EventWaitHandle? wakeEvent = null)
     {
         _wakeEvent = wakeEvent;
@@ -63,7 +71,7 @@ public sealed class TrayAppContext : ApplicationContext
         _tray.DoubleClick += (_, _) => OpenSettings();
 
         // Watchdog re-applies hiding because apps can re-show windows on their own.
-        _watchdog = new System.Windows.Forms.Timer { Interval = 700 };
+        _watchdog = new System.Windows.Forms.Timer { Interval = WatchdogIntervalMs };
         _watchdog.Tick += (_, _) => EnforceHidden();
 
         // Watch for a second instance asking us to reveal the UI.
@@ -271,11 +279,23 @@ public sealed class TrayAppContext : ApplicationContext
         if (!_hiddenState && _visibility.HiddenProcesses.Count == 0)
         {
             if (_watchdog.Enabled) _watchdog.Stop();
+            _watchdogTicks = 0;
             return;
         }
 
-        _visibility.Reapply();
-        _trayIcons.Reapply();
+        _watchdogTicks++;
+
+        // Cheap on every tick: only look at handles we already hid.
+        _visibility.ReapplyExisting();
+
+        // Expensive passes are staggered so no single tick does all the work.
+        if (_watchdogTicks % NewWindowScanEveryTicks == 0)
+            _visibility.ReapplyNewWindows();
+        if (_watchdogTicks % TrayReapplyEveryTicks == 0)
+            _trayIcons.Reapply();
+
+        // HiddenStateStore de-duplicates identical handle sets, so this is
+        // normally a no-op instead of a disk write.
         HiddenStateStore.Save(_visibility.HiddenHandles);
     }
 
